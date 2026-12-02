@@ -96,6 +96,17 @@ The constructed value is logically a new tree; however, implementations may
 re-use existing tree fragments so long as they can ensure that the result is
 not used in a way that could degrade the target data tree to a graph.
 
+##### Options Context
+
+Several expressions use a special case of value context to accept optional
+arguments for the expression.  While officially value context, they require
+special handling during [validation](#validation) when specified literally.
+Each property of a literal options-context object counts as a distinct
+argument for validation purposes.  Where options-context arguments can be
+supplied as a positional array, a literal array of elements is considered to
+be an alternate form of a literal object of named properties, and likewise for
+literal scalars.
+
 #### Match Context
 
 This determines whether the current node has a shape compatible with the
@@ -993,32 +1004,35 @@ The following conditions cause an `INVALID_GRAFT` error:
 
   * A type is encountered for which the implementation has no defined behavior.
   * An array in a context where directives are permitted lacks a first element.
-  * A directive array (excluding escaped arrays) has a first element which is
+  * A directive array (not escaped literal array) has a first element which is
     not a known directive name or ID.
-  * A directive has an illegal number of arguments.
-  * A literal object used to supply a collection of optional named arguments
-    (not general data) contains unknown or incompatible sets of properties.
-  * The pre-evaluation type of an argument (including optional arguments
-    supplied in literal objects) does not intersect the domain of the argument.
-    Pre-evaluation types are determined as:
-      * Literals: the known type of the value.
-      * `LOCAL` expressions: the pre-evaluation type of its root expression
-      * `FAIL` expressions: exempt from type tests.
+  * The current directive has an illegal number of arguments.
+  * A literal object in options context contains unknown or incompatible sets
+    of properties, or a literal array in options context has undefined arity.
+  * The pre-evaluation type of an argument (including options-context
+    arguments) does not intersect the domain of the argument.  Pre-evaluation
+    types are determined as:
+      * Actions: a distinct type that never intersects with expressions or
+        values.
+      * Literals: the known type of the root node of the value.
+      * `DATA`: the literal type of the first argument
+      * `FAIL`: exempt from type tests.
+      * `LOCAL`: the type of the first argument, which must exist and may
+        require a recursive check
       * `CASE` and reference expressions: assumed to be any type
       * Any other expression: the range of possible return types of the root
         expression without considering its contents.
   * Pre-evaluation types do not intersect between supplied arguments which must
     match.  For example, `CONCAT` requires all arguments to be strings or all
     arguments to be arrays.  `FAIL` expressions are still exempt.
-  * A literal argument value (including optional ones supplied in literal
-    objects) does not match the domain explicitly specified for that argument.
-    Arguments other than literal objects of named arguments are considered
-    opaquely; array length or object properties are not used to narrow the
-    domain of other arguments.
-  * Two or more literal argument values (including optional ones supplied in
-    literal objects) violate a constraint between them, like `pos <= lim`.
-    If an array length is used to interpret a literal alias, it is not truly
-    a literal and is exempt from this check.
+  * A literal argument value (including from options context) does not match
+    the domain explicitly specified for that argument, excluding any narrowing
+    that might occur due to non-literal arguments like the length of the data
+    array being operated on.
+  * Two or more literal argument values (including from options context)
+    violate a constraint between them, like `pos <= lim`.  If a non-literal
+    array length is used to interpret a literal alias, it is not truly a
+    literal and is exempt from this check.
   * A sequence-test match expression is encountered in a context where only a
     single node may be matched.
   * A regex-context macro (`REG`) gets expanded outside of regex context, or a
@@ -1169,9 +1183,9 @@ This gives JGraft JSON files a "magic number" of
 
     ["JGRAFT",
 
-The `metadata` is an object with semi-free-form properties, where top-level
-names matching `/^[a-z][A-Za-z0-9]*$/` are reserved for the protocol, and any
-others are user-defined.
+The value-context `metadata` argument is an object with semi-free-form
+properties, where top-level names matching `/^[a-z][A-Za-z0-9]*$/` are
+reserved for the protocol, and any others are user-defined.
 The following properties are currently defined:
 
   - v: integer; the minimum JGraft specification version required to
@@ -1264,21 +1278,21 @@ become the current node for the duration of the execution of the sub-actions.
 
 ### <span id="act-atsplit">ATSPLIT</span>
 
-    ['ATSPLIT', path, split_spec, subaction1, subaction2...]
+    ['ATSPLIT', path, split_opts, subaction1, subaction2...]
 
 Navigate into a tokenized view of a node, then execute actions.
 
 This is a combination of the `AT` action and `SPLIT` + `JOIN` expressions.
 For a target node at `path` (path context), it changes the current node to the
 array returned by the [`SPLIT` function](#ex-split) called on the target node
-according to `split_spec` (value context) then executes actions on that array.
+according to `split_opts` (options context) then executes actions on that array.
 After all subactions complete, the value of the current node (which may not
 even be the same array after `COPY` or `MOVE`) is passed to the
-[`JOIN` function](#ex-join) using the same value of `split_spec` to build a new
+[`JOIN` function](#ex-join) using the same value of `split_opts` to build a new
 string value for the target node.  The `path` argument is defined per the `AT`
-action, and the `split_spec` argument is defined per the `SPLIT` function.
+action, and the `split_opts` argument is defined per the `SPLIT` function.
 
-The `split_spec` is evaluated prior to changing the current node to `path`, and
+The `split_opts` is evaluated prior to changing the current node to `path`, and
 not evaluated a second time during the implied `JOIN` operation, nor is `path`
 evaluated a second time when assigning the new value.
 
@@ -1286,13 +1300,13 @@ evaluated a second time when assigning the new value.
 the current node to the temporary array, whereas the example below would need
 to repeatedly act on `[STASH,0]` during the subactions:
 
-    [COPY, split_spec, [STASH,"split_spec"]],
+    [COPY, split_opts, [STASH,"split_opts"]],
     [AT, path,
-      [COPY, [SPLIT, [STASH,"split_spec"]], [STASH,0]],
+      [COPY, [SPLIT, [STASH,"split_opts"]], [STASH,0]],
       subaction1,
       ...
       subactionN,
-      [COPY, [JOIN, [STASH,"split_spec"], [STASH,0]], [NODE]]
+      [COPY, [JOIN, [STASH,"split_opts"], [STASH,0]], [NODE]]
     ]
 
 `ATSPLIT` is the primary tool used to re-implement text diff/patch behavior:
@@ -1584,14 +1598,13 @@ Examples:
 
 ### <span id="act-splice">SPLICE</span>
 
-    [SPLICE, slice_args, replacements...]
+    [SPLICE, slice_opts, replacements...]
 
-Replace the span of an array or string that [`[SLICE, slice_args]`](#ex-slice)
+Replace the span of an array or string that [`[SLICE, slice_opts]`](#ex-slice)
 would read.
 
-The `slice_args` and all replacements are given in
-[value context](#value-context), and evaluated in the invoking context prior to
-making any changes to the target.
+The `slice_opts` (options context) and replacements (value context) are all
+evaluated in the invoking context prior to making any changes to the target.
 
 The default target is the current node.  A `path` parameter can target a deeper
 node in the tree, and a `base` parameter can change which tree is descended.
@@ -1602,14 +1615,14 @@ writeable, but is empty with nothing to use as a target)  The effective
 restriction on `base` does not change the domain of the `base` argument for
 lazy validation purposes, it just adds a runtime check specific to `SPLICE`.
 
-If the target is an array, the span of elements described by `slice_args` gets
+If the target is an array, the span of elements described by `slice_opts` gets
 replaced, with one element per `replacement` in argument order.  If the target
 is a string, each replacement must be a string or the action fails. The span of
-characters described by `slice_args` gets replaced by the concatenated
+characters described by `slice_opts` gets replaced by the concatenated
 replacements. Omitting all replacements deletes the span.  A zero-length span
 allows insertion at the offset.
 
-As with `SLICE`, the `slice_args` are compatible with `CAP` expressions, which
+As with `SLICE`, the `slice_opts` are compatible with `CAP` expressions, which
 is convenient when replacing groups captured by a `MATCH`.  However, beware
 that `CAP` values are not updated after a call to `SPLICE`; once modifications
 are made to the target array/string or any component of `path` it may leave the
@@ -2134,8 +2147,8 @@ references to other trees rather than deep-cloning the data.
 
 #### <span id="ex-group">GROUP</span>
 
-    [GROUP, config_args, match_expr...]
-    // config_args:
+    [GROUP, group_opts, match_expr...]
+    // group_opts:
     {
       name: capture_name,
       prefix: capture_name_prefix,
@@ -2149,15 +2162,13 @@ Match a series of array elements against a series of match expressions.
 To understand the arguments, first read the [Matching Arrays](#matching-arrays)
 section.
 
-The `config_args` (value context) are evaluated with the current node set to
+The `group_opts` (options context) are evaluated with the current node set to
 the array being matched, not the element being searched; this allows them to be
 evaluated before array matching begins, since expressions have no side effects.
-All configuration arguments are optional, and a value of `null` may be used if
-no arguments are required (but the `SEQ` expression is an alias for that).
-If `config_args` is a boolean, it supplies the `long` property.
-If `config_args` is an integer or string, it supplies the `name` property.
-Otherwise, `config_args` must be an object with zero or more of the properties
-`name`, `prefix`, `near`, `long`, and `exact`.
+No options are required.  If `group_opts` is a boolean, it supplies the `long`
+property.  If `group_opts` is an integer or string, it supplies the `name`
+property.  Otherwise, `group_opts` must be an object of zero or more of the
+properties `name`, `prefix`, `near`, `long`, and `exact`.
 
 `name` specifies a string (or integer to be coerced to a string) for the
 [capture namespace](#ex-cap).  When a group defines `prefix` (which must be a
@@ -2523,9 +2534,9 @@ It returns `null` when the current node refers to the root of a namespace.
 
 #### <span id="ex-slice">SLICE</span>
 
-    [SLICE, config_args]
-    [SLICE, config_args, base]
-    // config_args may be:
+    [SLICE, slice_opts]
+    [SLICE, slice_opts, base]
+    // slice_opts may be:
     //   ofs
     //   [[ ofs, len ]]
     //   [[ ofs, -(LENGTH-lim) ]]
@@ -2533,18 +2544,17 @@ It returns `null` when the current node refers to the root of a namespace.
 
 Return a span of an array or string.
 
-All arguments are [value context](#value-context) expressions.
-The `config_args` may be a single integer to supply `ofs`,
-an (escaped) array with a non-negative second element to supply `ofs` and `len`,
-an (escaped) array with a negative second element to supply `ofs` and a
-calculated `lim`, or an object of arguments.
+The `slice_opts` (options context) may be the above object, a single integer
+to supply `ofs`, an (escaped) array with a non-negative second element to
+supply `ofs` and `len`, or an (escaped) array with a negative second element
+to supply `ofs` and a calculated `lim`.
 
-The default `base` is the current node.  It may be overridden using either a
-distinct argument, or in `config_args`, with the distinct argument taking
-precedence.  An ordinary value supplies the base directly, by value.  An
-un-expanded [value macro object](#ex-val) may also be used as `base`, allowing
-`config_args` to be stored with a `base` without implying immediate expansion
-of a full namespace like `STASH` at the point where it was stored.
+The argument `base` is provided by a value-context argument, else by a
+property of `slice_opts`, else by the current node.
+The `base` may be an ordinary value, or an un-expanded [value macro](#ex-val)
+object, allowing `slice_opts` to be stored with `{..."base": [VAL,[STASH]] }`
+rather than `{..."base":[STASH]}` to avoid implying immediate expansion of a
+full namespace like `STASH` at the point where it was stored.
 
 If the `path` argument is supplied, it must be an array, and represents path
 selectors from the `base` to the target node.  An omitted or empty `path`
@@ -2696,8 +2706,8 @@ from computed values.
 
 #### <span id="ex-split">SPLIT</span>
 
-    [SPLIT, split_spec]                 // operate on current node
-    [SPLIT, split_spec, string_expr]
+    [SPLIT, split_opts]                 // operate on current node
+    [SPLIT, split_opts, string_expr]
 
 Split a string into an array, optionally preserving separators and trimmed
 strings in hidden metadata.
@@ -2705,7 +2715,7 @@ strings in hidden metadata.
 In the one-argument form, the input is the current node, else the input comes
 from evaluating `string_expr` (value context).  The input must be a string.
 
-The `split_spec` argument (value context) may evaluate to a simple string used
+The options-context `split_opts` argument may evaluate to a simple string used
 as a verbatim separator, a pattern macro object (see [`REG`](#ex-reg) ) to be
 evaluated in [regex longest-match context](#regex-context), or an object
 with a more elaborate specification:
@@ -2849,14 +2859,14 @@ indent to subsequent lines without replicating comments.
 
 #### <span id="ex-join">JOIN</span>
 
-    [JOIN, split_spec]                  // operate on current node
-    [JOIN, split_spec, array_expr]
+    [JOIN, split_opts]                  // operate on current node
+    [JOIN, split_opts, array_expr]
 
 This is the counterpart to the `SPLIT` expression, joining an array into a
 string.
 
-This expression takes a `split_spec` argument identical to the
-[`SPLIT` expression](#ex-split), though it only really needs the `keep`,
+This expression takes an options-context `split_opts` argument identical to
+the [`SPLIT` expression](#ex-split), though it only really needs the `keep`,
 `discard`, `sep`, and `default` properties.
 In the 1-argument form, the input is the current node,
 else the value-context `array_expr` is evaluated to determine the input.
@@ -3239,14 +3249,14 @@ result is zero, and if `value` is equal to `base` the result is one.
 #### <span id="ex-round">ROUND</span>
 
     [ROUND]
-    [ROUND, option_args]
-    [ROUND, option_args, value_expr]
+    [ROUND, round_opts]
+    [ROUND, round_opts, value_expr]
 
 Round to a decimal position, defined for both numbers and strings.
 
 This operates on the current node unless a second argument (value context) is
-provided.  The input must be a number or string.  The `option_args`
-(value context) may be an integer providing the `shift` parameter, or an object
+provided.  The input must be a number or string.  The `round_opts` (options
+context) may be an integer providing the `shift` parameter, or an object
 with any of the following properties: `mode`, `at`, `shift`, `as`.
 
 This expression is defined in terms of decimal digits, allowing it to operate
@@ -3385,6 +3395,33 @@ target tree of data, or record the metadata as inside-out properties of an
 array keyed to the array's memory address or similar identity, or even build a
 complete parallel tree of metadata for all namespaces and mutate it with the
 same operations being applied to the data tree.
+
+### Lazy Validation
+
+All implementations are required to support a mode where errors are reported
+in a manner consistent with lazy evaluation.  Lazy evaluators are required to
+keep track of which directive arguments (including options arguments supplied
+as objects) were literal, and report `INVALID_GRAFT` if any literal argument
+has the wrong domain as seen from the root type of a literal value or root
+opcode of an expression.  This cannot get masked by `RUNTIME_ERROR` emitted
+while evaluating the arguments.
+
+Since the value-context evaluator also needs to defer `RUNTIME_ERROR` to hide
+the iteration order of object properties, a convenient way to deal with both
+requirements is to trap `RUNTIME_ERROR` at every subtree and store a "error"
+sentinel in the resulting object.  Then, alongside the computed value, return
+a flag of whether the value contains a deferred error, and also a bitmask of
+which of the root-level elements were provided as literals.  You can then
+write an options-parsing helper that takes a value expression, a list of
+option names and their domains, and a specification for how non-objects map to
+those options, and returns an array of the individual option values (which
+might be the error sentinel) and the "literals" bit mask.  The caller performs
+the various op-specific validations to ensure the arguments are valid, during
+which it can refer to the bit mask to see if all arguments participating in a
+check were literal, failing with `INVALID_GRAFT`, else setting a deferred
+`RUNTIME_ERROR` flag.  Once all validation checks have finished without
+triggering `INVALID_GRAFT`, throw `RUNTIME_ERROR` if it occurred on any
+argument or was set during the validation checks.
 
 ### Failure State
 
