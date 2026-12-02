@@ -3492,3 +3492,34 @@ Implementations may also choose to guarantee that all actions are atomic with
 respect to the runtime JGraft state, but this is much more difficult to
 implement.
 
+## Copyright and License
+
+© 2026 Michael Conrad.  This specification is licensed under [CC BY 4.0](LICENSE).
+JGraft™ is a trademark of Michael Conrad for software and specifications for
+JSON data transformation.
+
+The official JGraft specification is published at https://jgraft.dev/spec.
+Modified versions must not be presented as the official specification.
+
+You may use the name "JGraft" in the name and description of a software
+implementation that you create and maintain, such as "JGraft for Python" or
+jgraft-rust, without asking for permission, as long as:
+
+  1. The implementation conforms to a published version of the JGraft
+     specification, including passing the applicable tests of the official
+     conformance suite. Optional features may be left out, but any that are
+     implemented must conform.
+  2. Its documentation says which specification version it implements and which
+     optional features it supports.
+  3. You don't state or imply that it is official, endorsed by, or maintained
+     by Michael Conrad or the JGraft project, unless that is true.
+
+Implementations that are experimental or don't fully conform may still describe
+themselves as "based on JGraft" or "a partial JGraft implementation", but may
+not use JGraft in their name.
+
+This permission may be withdrawn from an implementation that stops meeting
+these conditions, after notice and a reasonable chance to fix the problem.
+It does not cover any other use of the name, such as competing specifications,
+forks of the specification, or software unrelated to JGraft.
+
