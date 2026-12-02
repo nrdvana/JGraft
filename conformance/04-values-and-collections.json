@@ -60,6 +60,60 @@
           "jgraft": ["JGRAFT",{"v":1},["IF","take",["COPY",["DATA"],["NODE"]]]],
           "lazy": {"output":"skip"},
           "strict": {"invalid_graft":true}
+        },
+        {
+          "name": "Validated as a literal",
+          "desc": "A directive given DATA as an argument checks it as the literal it holds, before any argument is evaluated.",
+          "tests": [
+            {
+              "name": "Valid operand",
+              "input": null,
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["ADD",["DATA",1.5],1],["NODE"]]],
+              "lazy": {"output":2.5}
+            },
+            {
+              "name": "Type outside the argument's domain",
+              "input": null,
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["ADD",["DATA","x"],1],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Type takes priority over a failing sibling",
+              "input": null,
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["ADD",["STASH","missing"],["DATA","x"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Type passes through LOCAL",
+              "input": null,
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["ADD",["LOCAL",["DATA","x"]],1],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Value outside the argument's domain",
+              "input": null,
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["LOG",["DATA",0]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Text that is not a number",
+              "input": null,
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["CASTNUM",["DATA","zz"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Valid selector",
+              "input": {"a":1},
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["NODE",["DATA","a"]],["NODE"]]],
+              "lazy": {"output":1}
+            },
+            {
+              "name": "Fractional selector",
+              "input": {"a":1},
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["NODE",["DATA",1.5]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            }
+          ]
         }
       ]
     },

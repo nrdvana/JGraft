@@ -292,11 +292,10 @@
         },
         {
           "name": "Separate failures while constructing the split options",
-          "desc": "The separator read fails at runtime. The default has a compatible result type, and evaluating its CASTSTR reveals an arity error.",
+          "desc": "The separator read fails at runtime. The default has a compatible result type, and evaluating its CASTSTR reveals an arity error. The runtime failure is deferred until every option has been evaluated, so the arity error is reported whatever the order.",
           "input": {"text":"a,b"},
           "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",{"sep":["NODE","sep"],"default":["CASTSTR",1,2]},["NODE","text"]],["NODE"]]],
-          "lazy": {"runtime_error":true,"invalid_graft":true},
-          "strict": {"invalid_graft":true}
+          "lazy": {"invalid_graft":true}
         },
         {
           "name": "JOIN evaluates a trim option even on an empty array",
@@ -326,6 +325,108 @@
           "name": "SPLIT / Mutually exclusive trims",
           "input": "a",
           "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",{"sep":",","trim":" ","ltrim":" "}],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "SPLIT / Invalid keep beside an option that fails",
+          "desc": "Literal options are checked before any option is evaluated, so a sibling option whose evaluation fails does not hide the invalid literal.",
+          "input": "a",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",{"sep":",","keep":"left","trim":["STASH","missing"]}],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "SPLIT / Mutually exclusive trims, one of which fails",
+          "desc": "The incompatible set of properties is visible in the literal object without evaluating either value.",
+          "input": "a",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",{"sep":",","trim":["STASH","missing"],"ltrim":" "}],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "SPLIT / Valid options beside an option that fails",
+          "input": "a",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",{"sep":",","trim":["STASH","missing"]}],["NODE"]]],
+          "lazy": {"runtime_error":true}
+        },
+        {
+          "name": "SPLIT / Options through DATA",
+          "desc": "DATA is validated as the literal it holds.",
+          "input": "a, b",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",["DATA",{"sep":",","trim":" "}]],["NODE"]]],
+          "lazy": {"output":["a","b"]}
+        },
+        {
+          "name": "SPLIT / Invalid keep through DATA",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",["DATA",{"sep":",","keep":"x"}]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "SPLIT / Mutually exclusive trims through DATA",
+          "input": "a, b",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",["DATA",{"sep":",","trim":" ","ltrim":" "}]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "SPLIT / Missing separator through DATA",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",["DATA",{}]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "SPLIT / Separator reference supplies a regex macro",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1,"const":["m",["REG",","]]},["COPY",["SPLIT",{"sep":["CONST","m"]}],["NODE"]]],
+          "lazy": {"output":["a","b"]}
+        },
+        {
+          "name": "SPLIT / Separator reference supplies a value macro",
+          "desc": "The macro is supplied as a value, not expanded, so a macro of another kind is an operand outside the option's domain.",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1,"const":["m",["VAL",","]]},["COPY",["SPLIT",{"sep":["CONST","m"]}],["NODE"]]],
+          "lazy": {"runtime_error":true}
+        },
+        {
+          "name": "SPLIT / Separator reference supplies a pattern macro",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1,"const":["m",["PAT",","]]},["COPY",["SPLIT",{"sep":["CONST","m"]}],["NODE"]]],
+          "lazy": {"runtime_error":true}
+        },
+        {
+          "name": "SPLIT / Scalar options reference supplies an action macro",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1,"const":["m",["ACT",["COPY",1,["NODE"]]]]},["COPY",["SPLIT",["CONST","m"]],["NODE"]]],
+          "lazy": {"runtime_error":true}
+        },
+        {
+          "name": "SPLIT / Separator written as a value macro",
+          "desc": "Each macro kind is a distinct pre-evaluation type, so a generator of the wrong kind written in place is found before evaluation.",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",{"sep":["VAL",","]}],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "SPLIT / Trim written as a pattern macro",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",{"sep":",","trim":["PAT"," "]}],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "SPLIT / Scalar options written as a pattern macro",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",["PAT",","]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "SPLIT / Scalar options written as a regex macro",
+          "input": "a,b",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["SPLIT",["REG",","]],["NODE"]]],
+          "lazy": {"output":["a","b"]}
+        },
+        {
+          "name": "JOIN / Invalid keep beside an option that fails",
+          "desc": "Literal options are checked before any option is evaluated, so a sibling option whose evaluation fails does not hide the invalid literal.",
+          "input": ["a"],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["JOIN",{"sep":",","keep":"left","trim":["STASH","missing"]}],["NODE"]]],
           "lazy": {"invalid_graft":true}
         },
         {

@@ -2114,9 +2114,11 @@
         },
         {
           "name": "COPY cannot replace STASH root",
+          "desc": "The reference expression is in the domain of the argument; that it resolves to a namespace root is only known by looking inside it.",
           "input": {"source":1},
           "jgraft": ["JGRAFT",{"v":1},["COPY",7,["STASH"]]],
-          "lazy": {"invalid_graft":true}
+          "lazy": {"runtime_error":true},
+          "strict": {"runtime_error":true,"invalid_graft":true}
         },
         {
           "name": "COPY cannot replace TEMP root",
@@ -2138,9 +2140,11 @@
         },
         {
           "name": "MOVE cannot replace STASH root",
+          "desc": "The reference expression is in the domain of the argument; that it resolves to a namespace root is only known by looking inside it.",
           "input": {"source":1},
           "jgraft": ["JGRAFT",{"v":1},["MOVE","source",["STASH"]]],
-          "lazy": {"invalid_graft":true}
+          "lazy": {"runtime_error":true},
+          "strict": {"runtime_error":true,"invalid_graft":true}
         },
         {
           "name": "MOVE cannot replace TEMP root",
@@ -2162,9 +2166,11 @@
         },
         {
           "name": "MOVE cannot remove STASH root",
+          "desc": "The reference expression is in the domain of the argument; that it resolves to a namespace root is only known by looking inside it.",
           "input": {},
           "jgraft": ["JGRAFT",{"v":1},["MOVE",["STASH"],null]],
-          "lazy": {"invalid_graft":true}
+          "lazy": {"runtime_error":true},
+          "strict": {"runtime_error":true,"invalid_graft":true}
         },
         {
           "name": "MOVE cannot remove TEMP root",

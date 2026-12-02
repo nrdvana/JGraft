@@ -112,7 +112,7 @@
         {
           "name": "Unnamed default has no competing preference",
           "input": [1,2,3],
-          "jgraft": ["JGRAFT",{"v":1},["COPY",["CAPTURE",[[["GROUP",null,["REP"]],["GROUP","rest",["REP"]]]]],["NODE"]]],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["CAPTURE",[[["GROUP",{},["REP"]],["GROUP","rest",["REP"]]]]],["NODE"]]],
           "lazy": {"output":{"rest":{"path":[],"ofs":0,"len":3,"lim":3}}}
         },
         {

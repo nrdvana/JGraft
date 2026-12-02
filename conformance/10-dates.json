@@ -506,6 +506,32 @@
       "desc": "DATE recognizes CASTDATE inputs. Dynamic conversion failures remain observable outside a predicate.",
       "tests": [
         {
+          "name": "Impossible literal date text",
+          "desc": "A literal operand outside the domain of CASTDATE is an invalid graft, as for the other casts.",
+          "input": null,
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["CASTSTR",["CASTDATE","2024-02-30"]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "Malformed literal date text",
+          "input": null,
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["CASTSTR",["CASTDATE","not a date"]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "Impossible date text from the input",
+          "input": "2024-02-30",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["CASTSTR",["CASTDATE"]],["NODE"]]],
+          "lazy": {"runtime_error":true}
+        },
+        {
+          "name": "Malformed literal date text is not a DATE",
+          "desc": "DATE is a predicate over its operand rather than a conversion, so no domain is violated.",
+          "input": null,
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",["DATE"],"not a date"],["NODE"]]],
+          "lazy": {"output":false}
+        },
+        {
           "name": "Accept date text",
           "input": "2024-02-29",
           "jgraft": ["JGRAFT",{"v":1},["COPY",["DATE"],["NODE"]]],

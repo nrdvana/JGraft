@@ -326,6 +326,38 @@
           "lazy": {"runtime_error":true}
         },
         {
+          "name": "CALL reaches a value macro",
+          "desc": "Expanding a macro of the wrong kind is an invalid graft even though it is found only when the reference is resolved.",
+          "input": 0,
+          "jgraft": ["JGRAFT",{"v":1,"const":["m",["VAL",1]]},["CALL","m"]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "CALL reaches a pattern macro",
+          "input": 0,
+          "jgraft": ["JGRAFT",{"v":1,"const":["m",["PAT",1]]},["CALL","m"]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "CALL reaches a regex macro",
+          "input": 0,
+          "jgraft": ["JGRAFT",{"v":1,"const":["m",["REG","a"]]},["CALL","m"]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "CALL reaches a value macro chosen by input",
+          "input": {"key":"m"},
+          "jgraft": ["JGRAFT",{"v":1,"const":["m",["VAL",1]]},["CALL",["CONST",["NODE","key"]]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "CALL reaches a value that is not a macro",
+          "desc": "A plain value is a failed operand, not a misplaced macro.",
+          "input": 0,
+          "jgraft": ["JGRAFT",{"v":1,"const":["m",1]},["CALL","m"]],
+          "lazy": {"runtime_error":true}
+        },
+        {
           "name": "Unused malformed value body",
           "input": 0,
           "jgraft": ["JGRAFT",{"v":1,"const":["v",["VAL",["LENGTH",1,2]]]},["COPY",1,["NODE"]]],

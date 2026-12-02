@@ -2553,6 +2553,192 @@
           ]
         },
         {
+          "name": "Inconsistent literal bounds beside an option that fails",
+          "desc": "Literal options are checked before any option is evaluated, so a sibling option whose evaluation fails does not hide the invalid literal.",
+          "tests": [
+            {
+              "name": "SLICE",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",{"ofs":2,"lim":1,"path":["STASH","missing"]},["NODE"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "SPLICE",
+              "input": [0,1,2],
+              "jgraft": ["JGRAFT",{"v":1},["SPLICE",{"ofs":2,"lim":1,"path":["STASH","missing"]}]],
+              "lazy": {"invalid_graft":true}
+            }
+          ]
+        },
+        {
+          "name": "Consistent literal bounds beside an option that fails",
+          "desc": "With nothing wrong in the literal options, the failing option is an ordinary runtime failure.",
+          "tests": [
+            {
+              "name": "SLICE",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",{"ofs":0,"lim":1,"path":["STASH","missing"]},["NODE"]],["NODE"]]],
+              "lazy": {"runtime_error":true}
+            },
+            {
+              "name": "SPLICE",
+              "input": [0,1,2],
+              "jgraft": ["JGRAFT",{"v":1},["SPLICE",{"ofs":0,"lim":1,"path":["STASH","missing"]}]],
+              "lazy": {"runtime_error":true}
+            }
+          ]
+        },
+        {
+          "name": "Options expression that can only produce a boolean",
+          "desc": "The options argument is an expression whose possible result types exclude every options form, which is detectable from its opcode alone.",
+          "tests": [
+            {
+              "name": "SLICE",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["NOT",true],["NODE"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "SPLICE",
+              "input": [0,1,2],
+              "jgraft": ["JGRAFT",{"v":1},["SPLICE",["NOT",true]]],
+              "lazy": {"invalid_graft":true}
+            }
+          ]
+        },
+        {
+          "name": "Options expression that can only produce a string",
+          "desc": "The options argument is an expression whose possible result types exclude every options form, which is detectable from its opcode alone.",
+          "tests": [
+            {
+              "name": "SLICE",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["CASTSTR",1],["NODE"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "SPLICE",
+              "input": [0,1,2],
+              "jgraft": ["JGRAFT",{"v":1},["SPLICE",["CASTSTR",1]]],
+              "lazy": {"invalid_graft":true}
+            }
+          ]
+        },
+        {
+          "name": "Options expression of unknown type that produces a boolean",
+          "desc": "CASE may return any type, so the wrong value is only found by evaluating it.",
+          "tests": [
+            {
+              "name": "SLICE",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["CASE","abc",true,1],["NODE"]],["NODE"]]],
+              "lazy": {"runtime_error":true}
+            },
+            {
+              "name": "SPLICE",
+              "input": [0,1,2],
+              "jgraft": ["JGRAFT",{"v":1},["SPLICE",["CASE",[[0,1,2]],true,1]]],
+              "lazy": {"runtime_error":true}
+            }
+          ]
+        },
+        {
+          "name": "Options supplied through DATA are literal",
+          "desc": "DATA is validated as the literal it holds. Its contents are data, so an array inside it is not an expression.",
+          "tests": [
+            {
+              "name": "Object form",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["DATA",{"ofs":1,"lim":2}],["NODE"]],["NODE"]]],
+              "lazy": {"output":"b"}
+            },
+            {
+              "name": "Scalar form",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["DATA",1],["NODE"]],["NODE"]]],
+              "lazy": {"output":"bc"}
+            },
+            {
+              "name": "Path option is a plain array",
+              "input": {"q":"abc"},
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["DATA",{"ofs":1,"path":["q"]}]],["NODE"]]],
+              "lazy": {"output":"bc"}
+            },
+            {
+              "name": "Wrong type",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["DATA",true],["NODE"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Wrong type for SPLICE",
+              "input": [0,1,2],
+              "jgraft": ["JGRAFT",{"v":1},["SPLICE",["DATA",true]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Unknown option",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["DATA",{"ofs":0,"bogus":1}],["NODE"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Fractional option",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["DATA",{"ofs":1.5}],["NODE"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Inconsistent bounds",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["DATA",{"ofs":2,"lim":1}],["NODE"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Fractional array element",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["DATA",[1,1.5]],["NODE"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Array of the wrong length",
+              "input": "abc",
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",["DATA",[1,2,3]],["NODE"]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            }
+          ]
+        },
+        {
+          "name": "Base macro of the wrong kind",
+          "desc": "Each macro kind is a distinct pre-evaluation type. A generator of the wrong kind written in place is found before evaluation; one supplied through a reference is a value outside the argument's domain.",
+          "tests": [
+            {
+              "name": "Positional base written as a pattern macro",
+              "input": [0,1],
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",0,["PAT",1]],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Base option written as a regex macro",
+              "input": [0,1],
+              "jgraft": ["JGRAFT",{"v":1},["COPY",["SLICE",{"ofs":0,"base":["REG","a"]}],["NODE"]]],
+              "lazy": {"invalid_graft":true}
+            },
+            {
+              "name": "Positional base reference supplies a pattern macro",
+              "input": [0,1],
+              "jgraft": ["JGRAFT",{"v":1,"const":["m",["PAT",1]]},["COPY",["SLICE",0,["CONST","m"]],["NODE"]]],
+              "lazy": {"runtime_error":true}
+            },
+            {
+              "name": "Base option reference supplies a pattern macro",
+              "input": [0,1],
+              "jgraft": ["JGRAFT",{"v":1,"const":["m",["PAT",1]]},["COPY",["SLICE",{"ofs":0,"base":["CONST","m"]}],["NODE"]]],
+              "lazy": {"runtime_error":true}
+            }
+          ]
+        },
+        {
           "name": "Literal options path must be an array: null",
           "desc": "The same span rule is exercised by a read and an edit. Each leaf contains its complete input and expectations.",
           "tests": [

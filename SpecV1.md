@@ -159,8 +159,9 @@ and may be used for reading or writing.
     otherwise.
   * Arrays represent expressions, with the root expression restricted to
     a Reference Expression.  Actions may further restrict the root expression
-    to specific namespaces.  The arguments to the expression are defined
-    in typical value context.
+    to specific namespaces; such a restriction is part of the domain of that
+    argument.  The arguments to the expression are defined in typical value
+    context.
   * Objects and escaped arrays count as `INVALID_GRAFT` in this context, though
     arrays may be returned by functions within a reference expression and
     get expanded into the path.
@@ -540,10 +541,11 @@ successful matches; they do not restrict which spans can match.
 Before each array match invocation, the algorithm must prepare by expanding all
 pattern macros (or regex macros, in regex context) which can participate in
 sequence matching, and evaluating the configuration of every participating
-configured sequence.  These computed values must remain constant for the entire
-match attempt; the choice of which macro to expand or resolution parameters for
-a capture group may never have a dependency on the match position being tested
-*during* the array match.
+configured sequence.  This step is taken by all implementations, even lazy
+evaluators, including preparation of otherwise unused pattern branches.  These
+computed values must remain constant for the entire match attempt; the choice
+of which macro to expand or resolution parameters for a capture group may never
+have a dependency on the match position being tested *during* the array match.
 Preparation starts with the lexical environment in effect when the array-match
 invocation begins.  It follows expressions operating on that array’s sequence
 up to boundaries of node-match expressions, sub-structure matches, or function
@@ -1000,86 +1002,109 @@ compatible with old JavaScript implementations.
 
 ### Validation
 
-The following conditions cause an `INVALID_GRAFT` error:
+The following errors generate `INVALID_GRAFT` when it can be determined that
+they result from conditions that do not depend on the input:
 
   * A type is encountered for which the implementation has no defined behavior.
   * An array in a context where directives are permitted lacks a first element.
   * A directive array (not escaped literal array) has a first element which is
     not a known directive name or ID.
-  * The current directive has an illegal number of arguments.
+  * A directive has an illegal number of arguments.
   * A literal object in options context contains unknown or incompatible sets
-    of properties, or a literal array in options context has undefined arity.
+    of properties, or a literal array in options context has an arity with no
+    specified meaning.
   * The pre-evaluation type of an argument (including options-context
-    arguments) does not intersect the domain of the argument.  Pre-evaluation
-    types are determined as:
+    arguments) does not intersect the domain of the argument as specified.
+    Pre-evaluation types are determined as:
       * Actions: a distinct type that never intersects with expressions or
         values.
       * Literals: the known type of the root node of the value.
-      * `DATA`: the literal type of the first argument
-      * `FAIL`: exempt from type tests.
+      * `DATA`: the literal type of the first argument, which must exist
+      * `FAIL`: exempt from type tests, aside from not being an Action
       * `LOCAL`: the type of the first argument, which must exist and may
         require a recursive check
-      * `CASE` and reference expressions: assumed to be any type
+      * `CASE` and reference expressions: assumed to be any type, although
+        for actions which *write* to a reference expression, the expression
+        opcodes themselves are treated as a type.
+      * Macro generator expressions: each macro type is a distinct type
       * Any other expression: the range of possible return types of the root
         expression without considering its contents.
   * Pre-evaluation types do not intersect between supplied arguments which must
     match.  For example, `CONCAT` requires all arguments to be strings or all
     arguments to be arrays.  `FAIL` expressions are still exempt.
-  * A literal argument value (including from options context) does not match
-    the domain explicitly specified for that argument, excluding any narrowing
-    that might occur due to non-literal arguments like the length of the data
-    array being operated on.
-  * Two or more literal argument values (including from options context)
-    violate a constraint between them, like `pos <= lim`.  If a non-literal
-    array length is used to interpret a literal alias, it is not truly a
-    literal and is exempt from this check.
+  * An argument value (including from options context) does not match the
+    argument's stated domain.  Note that arguments are considered
+    input-dependent if they resolve from an alias that uses another
+    input-dependent argument, like negative index arguments counting backward
+    from the length of an array argument.
+  * Two or more argument values (including from options context) violate a
+    constraint between them, like `pos <= lim`.
+  * A read-only reference is supplied to an action that needs a writable path
   * A sequence-test match expression is encountered in a context where only a
     single node may be matched.
-  * A regex-context macro (`REG`) gets expanded outside of regex context, or a
-    structure-match macro (`PAT`) gets expanded inside regex context.
+
+In that list, the types and values of arguments are considered separately
+because often the type is not input-dependent even when the value is.
+Additionally, the following errors are considered significant enough to
+generate `INVALID_GRAFT` regardless of whether the input was involved:
+
+  * A macro gets expanded in an invalid context:
+    * Action macro (`ACT`) outside of action context
+    * Value macro (`VAL`) in action context
+    * Structure-match macro (`PAT`) inside regex context or action context
+    * Regex-context macro (`REG`) outside of regex context
   * The final resolved captures of a match expression would contain duplicate
     capture names.
 
+Implementations are permitted to lazily evaluate directives.  In Lazy mode,
+a structurally invalid graft may apply cleanly so long as the structurally
+invalid portions do not need to be used.  It also has relaxed validation
+requirements, so in some cases an invalid graft will only generate
+`RUNTIME_ERROR` and these may get trapped within match expressions.
+In order to provide portability across implementations, all implementations
+must provide a mode that fails identically to lazy evaluation.  When lazy
+evaluation begins executing a directive, it must fail with `INVALID_GRAFT`
+for every case described above if and only if it can be determined from the
+root node of arguments given to it *without* evaluating directives or
+inspecting arguments to those directives, with three exceptions: the root
+node of each options-context sub-argument is used when the options themselves
+were provided literally, the pre-evaluation type test for `LOCAL` requires
+looking at its first argument, possibly recursively, and `DATA` expressions
+are treated as literal values.
+`DATA` is really just a flag saying "do not consider expressions within this
+subtree", so occurrences are treated as literals, not expression evaluations.
+In lazy mode, the "length" of data a directive operates on is also considered
+to be an expression even if the input data was supplied literally.
+These initial checks must take precedence over any `RUNTIME_ERROR` that
+occurs when evaluating arguments.  Once complete, evaluation proceeds to
+subexpressions as needed, and may fail with any error appropriate to the
+subexpression or to the directive execution as a whole.  After the initial
+lazy-mode validation checks, it is then possible for a `RUNTIME_ERROR` in one
+argument to mask `INVALID_GRAFT` in the next.  To make this deterministic,
+arguments must be evaluated in sequential order unless the directive specifies
+otherwise.
+
+Note that an options-context argument must still meet the behavior contract
+of a value-context argument; after the initial checks, it must be evaluated in
+full even if there are defined, but unused, properties.  Unused properties
+must also pass validation.  To accommodate this and also hide non-determinism
+from implementation-defined property iteration of objects, construction of an
+object or escaped array in lazy mode must defer any `RUNTIME_ERROR` from one
+member until every member has been evaluated, so that it cannot mask an
+`INVALID_GRAFT` in another.  (Object property iteration order remains a source
+of non-determinism when matching structures.)
+
 These rules are chosen to be easy to implement without deep semantic analysis,
-but still broad enough to usefully catch bugs in generators.
-All implementations must consistently generate `INVALID_GRAFT` rather than
-`RUNTIME_ERROR` when encountering these cases.  Implementations are permitted
-to attempt execution and resolve the correct error if interrupted by an
-exception.  In some cases this may result in `RESOURCE_LIMIT` where an
-`INVALID_GRAFT` has also occurred, which is permitted.
-
-Implementations are permitted to lazily evaluate directives.  In order to
-provide portability across implementations, all implementations must provide a
-lazy-evaluation mode.  When lazy evaluation begins executing a directive, it
-must fail with `INVALID_GRAFT` for every case described above which can be
-determined from the arguments given to it (including the properties of a
-literal options object) without evaluating any expressions in the arguments.
-When checking argument domains, an argument which appears to be a directive but
-lacks a valid opcode counts as a failure at this directive.  Only the opcode of
-an argument is inspected at this point; validation failures according to that
-opcode are only discovered when its execution begins or when matching needs to
-inspect it.  As an exception, `LOCAL` must additionally have a valid opcode or
-structure at the first argument (potentially recursively), since this is used
-for the domain check.
-This does not force implementations to test these aspects in any
-particular order; they must only defer failing with `RUNTIME_ERROR` until these
-checks on the current directive have completed.  A structurally invalid graft
-may apply cleanly so long as the structurally invalid portions do not need to
-be used.  Note that an options object must still meet the behavior contract of
-a value-context expression; after the checks above, it must be evaluated in
-full even if there are defined, but unused, properties.  Unused properties must
-also pass validation.  When lazily evaluating a value expression, iteration
-order of properties is implementation-defined, and this may cause a
-`RUNTIME_ERROR` to mask an `INVALID_GRAFT` if both were present in the tree.
-
-An implementation may still eagerly validate all the child directives even
-in lazy mode so long as errors, including `INVALID_GRAFT`, are deferred until
-execution uses that directive.  It also means that implementations which
-compile the full JGraft before execution must include the ability to hold the
-deferred validation errors in the optree nodes, including within parsed macros.
-
-The mandatory [array-match preparation step](#matching-arrays) also applies in
-lazy mode, including preparation of otherwise unused pattern branches.
+but still broad enough to usefully catch bugs in generators.  This does not
+force implementations to test these aspects in any particular order; they must
+only defer failing with `RUNTIME_ERROR` until the initial checks on the current
+directive have completed.
+Implementations are permitted to simply attempt execution and upgrade
+`RUNTIME_ERROR` to `INVALID_GRAFT` in an exception handler as needed.
+In some cases this may result in `RESOURCE_LIMIT` or `UNSUPPORTED_GRAFT` where
+an `INVALID_GRAFT` condition is also present, or a subexpression's
+`INVALID_GRAFT` being reported instead of the one from the parent expression;
+both are permitted.
 
 More robust implementations are encouraged to provide various degrees of
 validation prior to execution, such as checking for all the `INVALID_GRAFT`
@@ -1090,12 +1115,17 @@ default while still executing as if lazy validation were used.  The degree of
 validation should always be configurable so that applications can make use of
 grafts that were working on less strict implementations.
 
-When performing static analysis, there are two categories which must never
-prevent execution, both of which are intended to make generators easier to
-write.  First, it is never a fatal error for match subexpressions to be
-mutually exclusive to each other.  This allows results from multiple expression
-generators to be combined without worry that a resulting logical impossibility
-will cause a recipient to reject the graft.  For example:
+An implementation providing better static analysis may still eagerly validate
+all the child directives even in lazy mode so long as errors, including
+`INVALID_GRAFT`, are deferred until execution uses that directive.
+An implementation which compiles the full JGraft before execution will need to
+include the ability to hold the deferred validation errors in the optree
+nodes, including within parsed macros, to support lazy mode.
+
+Static analysis must never upgrade mutually exclusive match subexpressions to
+a fatal error.  This allows results from multiple expression generators to be
+combined without worry that a resulting logical impossibility will cause a
+recipient to reject the graft.  For example:
 
     [ALL,
       {offset: "2"},
@@ -1104,25 +1134,11 @@ will cause a recipient to reject the graft.  For example:
 
 The first condition only passes when `offset` is the string "2", which
 guarantees that the second condition will receive the wrong type for the
-argument of `SLICE`, and trigger a `RUNTIME_ERROR`.  But, in isolation
-the second expression's correctness still depends on input data, so in a match
-context this is not considered an invalid graft, just one that never matches.
-A more intelligent generator could eliminate this subexpression, but is not
-required to, regardless of the configured JGraft validation level.
-
-Second, a logical `RUNTIME_ERROR` guarded behind flow-control (including
-short-circuiting behavior of `AND` / `OR` / `NOT`) that unconditionally
-prevents it from occurring for all inputs should never become a fatal error.
-Validators may warn about these cases, but should not use them as a reason to
-reject the graft prior to executing it.  For example:
-
-    [OR, true, [LESS,"a",[CASE,[NUM],1,2]]]  // RUNTIME_ERROR
-
-The expression includes a `LESS` subexpression which will always fail with
-`RUNTIME_ERROR` since the arguments are not of the same type.  A lazy
-evaluation mode will never detect this, due to short circuiting.  If a more
-robust implementation detects this problem through static evaluation, it may
-warn, but must not reject the graft or fail at this expression.
+argument of `SLICE`.  But, in isolation, the second expression's correctness
+still depends on input data, so in a match context this is not considered an
+invalid graft, just one that never matches.  A more intelligent generator
+could eliminate this impossible subexpression, but is not required to,
+regardless of the configured JGraft validation level.
 
 ### Resource Limits
 
@@ -1394,10 +1410,12 @@ namespace.
 
 Construct/clone values and assign them to paths.
 
-For each pair of (`val_expr`, `path`), evaluate `val_expr`
-([value context](#value-context)) then assign the result to the `path`
-([path context](#path-context)).  Each pair sees the effects of the previous
-assignment.
+For each pair of (`val_expr`, `path`), evaluate the
+[value context](#value-context) `val_expr` then assign the result to the
+[path context](#path-context) `path`.  Each pair sees the effects of the
+previous assignment.  After converting simple scalars to `NODE` expressions
+or expanding macros, the destination path must be a writeable `NODE`, `STASH`,
+or `TEMP` reference expression.
 
 Objects along the property path being assigned will be auto-vivified if they
 don't exist, but the action fails if it would need to convert a scalar, object,
@@ -3399,29 +3417,62 @@ same operations being applied to the data tree.
 ### Lazy Validation
 
 All implementations are required to support a mode where errors are reported
-in a manner consistent with lazy evaluation.  Lazy evaluators are required to
-keep track of which directive arguments (including options arguments supplied
-as objects) were literal, and report `INVALID_GRAFT` if any literal argument
-has the wrong domain as seen from the root type of a literal value or root
-opcode of an expression.  This cannot get masked by `RUNTIME_ERROR` emitted
-while evaluating the arguments.
+in a manner consistent with lazy evaluation, as described in
+[Validation](#validation).  In practice this means a lazy evaluator needs to
+keep track of which directive arguments (including options-context arguments
+supplied as a literal object, array, or scalar) were given as literals or
+`DATA`, and which were computed.  Any `RUNTIME_ERROR` that might occur in
+the arguments during these initial checks needs to be suppressed until the
+checks complete.
 
 Since the value-context evaluator also needs to defer `RUNTIME_ERROR` to hide
 the iteration order of object properties, a convenient way to deal with both
-requirements is to trap `RUNTIME_ERROR` at every subtree and store a "error"
-sentinel in the resulting object.  Then, alongside the computed value, return
-a flag of whether the value contains a deferred error, and also a bitmask of
-which of the root-level elements were provided as literals.  You can then
-write an options-parsing helper that takes a value expression, a list of
-option names and their domains, and a specification for how non-objects map to
-those options, and returns an array of the individual option values (which
-might be the error sentinel) and the "literals" bit mask.  The caller performs
-the various op-specific validations to ensure the arguments are valid, during
-which it can refer to the bit mask to see if all arguments participating in a
-check were literal, failing with `INVALID_GRAFT`, else setting a deferred
-`RUNTIME_ERROR` flag.  Once all validation checks have finished without
-triggering `INVALID_GRAFT`, throw `RUNTIME_ERROR` if it occurred on any
-argument or was set during the validation checks.
+requirements is to trap `RUNTIME_ERROR` at each member of an object or escaped
+array and store an "error" sentinel in its place in the result.  Then,
+alongside the computed value, return a flag of whether the value contains a
+deferred error.  You can then write an options-parsing helper that takes an
+options-context argument, a list of option names and their domains, and a
+specification for how non-objects map to those options.  It performs the
+initial checks on each literal option, evaluates the argument, and returns an
+array of the individual option values (which might be the error sentinel) and
+a bit mask of which options were computed rather than literal.  The caller
+performs the various op-specific validations to ensure the options are valid,
+during which it can refer to the bit mask to see if all options participating
+in a check were literal, failing with `INVALID_GRAFT`, else `RUNTIME_ERROR`.
+Once all validation checks have finished without triggering `INVALID_GRAFT`,
+throw the deferred `RUNTIME_ERROR` if one occurred on any option.
+
+Some further details that worked well for a small lazy evaluator:
+
+  * Describe each directive in a table giving its arity and, per argument, the
+    context and the domain as a bit mask of types.  One routine can then
+    perform the arity and pre-evaluation type checks for every directive
+    before its handler runs.
+  * Have a single "is this known without evaluation" helper which returns the
+    type for a literal or a `DATA` expression, and false for any other
+    directive.  If every literal-or-computed decision goes through it, `DATA`
+    needs no other special cases.
+  * Give each macro type its own bit in the type mask.  A macro generator of
+    the wrong type then fails the ordinary pre-evaluation type check, and a
+    macro of the wrong type from a reference fails the ordinary check of the
+    computed value.
+  * For an argument outside options context, have the helper that evaluates it
+    also record whether it was a literal scalar, and raise later failures on
+    that value through one function which picks `INVALID_GRAFT` or
+    `RUNTIME_ERROR` from that record.  The record only describes the argument
+    most recently fetched.
+  * Options supplied by `DATA` have nothing to evaluate, so the options helper
+    can skip its initial checks and report every option as literal; the
+    checks on the resulting values then fail with `INVALID_GRAFT`.
+  * A bound resolved from an alias against the length of the data is treated
+    as computed.  The same range-check code can run twice: before the data is
+    evaluated, with an infinite length and only when all bounds involved are
+    literal and non-negative, and again afterward with the real length.
+  * `INVALID_GRAFT` is never trapped during value construction, so it needs no
+    deferral.  When the members of a container have all been evaluated, the
+    container raises the first deferred `RUNTIME_ERROR`, and nested containers
+    need no further handling.  Only the options helper needs the container
+    returned with the sentinel still in place.
 
 ### Failure State
 

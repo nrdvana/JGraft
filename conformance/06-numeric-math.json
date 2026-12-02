@@ -1185,6 +1185,63 @@
           "lazy": {"invalid_graft":true}
         },
         {
+          "name": "Unknown rounding mode beside an option that fails",
+          "desc": "Literal options are checked before any option is evaluated, so a sibling option whose evaluation fails does not hide the invalid literal.",
+          "input": "2.5",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",{"mode":"NEAREST","at":["STASH","missing"]}],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "Known rounding mode beside an option that fails",
+          "input": "2.5",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",{"mode":"UP","at":["STASH","missing"]}],["NODE"]]],
+          "lazy": {"runtime_error":true}
+        },
+        {
+          "name": "Options expression that can only produce a string",
+          "desc": "The options argument is an expression whose possible result types exclude every options form, which is detectable from its opcode alone.",
+          "input": "2.5",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",["CASTSTR",1]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "Literal array as options",
+          "input": "2.5",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",[[1]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "Options expression of unknown type that produces a string",
+          "input": "2.5",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",["CASE","2.5","1",1]],["NODE"]]],
+          "lazy": {"runtime_error":true}
+        },
+        {
+          "name": "Options through DATA: valid object",
+          "desc": "DATA is validated as the literal it holds.",
+          "input": 2.55,
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",["DATA",{"at":-1}]],["NODE"]]],
+          "lazy": {"output":0}
+        },
+        {
+          "name": "Options through DATA: string",
+          "input": "2.5",
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",["DATA","1"]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "Options through DATA: unknown mode",
+          "input": 2.55,
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",["DATA",{"mode":"BAD"}]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "Options through DATA: fractional at",
+          "input": 2.55,
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",["DATA",{"at":1.5}]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
           "name": "Fractional at",
           "input": "2.5",
           "jgraft": ["JGRAFT",{"v":1},["COPY",["ROUND",{"at":1.5}],["NODE"]]],

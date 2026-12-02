@@ -4,7 +4,7 @@
 
 Use names for actions, expressions, and enumerated options wherever JGraft
 provides them. The only conformance test that uses numeric directive IDs is
-[94-directive-ids.json](../t/94-directive-ids.json). If action or expression
+[94-directive-ids.json](94-directive-ids.json). If action or expression
 IDs change before the first protocol release, update that fixture alone.
 
 This directory contains JSON files with a top level structure of:
@@ -88,7 +88,7 @@ If the graft contains an error that could allow a more strict validation
 (as described in the Validation section of the spec) to fail differently than
 lazy execution, there will be a second attribute `strict` which contains the
 other expectations.  In particular, `strict` makes the assumption that at a
-minimum, every graft directive has has its arguments locally validated.
+minimum, every graft directive has its arguments locally validated.
 If multiple outcomes are listed under `strict`, it means the graft has a
 non-obvious error that only deeper static analysis can reveal.
 The implementation is not required to find the most severe error possible; if

@@ -128,12 +128,36 @@
           "lazy": {"invalid_graft":true}
         },
         {
-          "name": "Independent property errors admit either lazy outcome",
-          "desc": "Either property can be evaluated first. Strict local validation detects the malformed LENGTH.",
+          "name": "A failing property does not hide an invalid sibling",
+          "desc": "Either property can be evaluated first, so a runtime failure is deferred until every property has been evaluated. The malformed LENGTH is reported whatever the order.",
           "input": {},
           "jgraft": ["JGRAFT",{"v":1},["COPY",{"missing":["NODE","missing"],"malformed":["LENGTH","a","b"]},["NODE"]]],
-          "lazy": {"runtime_error":true,"invalid_graft":true},
-          "strict": {"invalid_graft":true}
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "A failing property does not hide an invalid sibling, reversed",
+          "input": {},
+          "jgraft": ["JGRAFT",{"v":1},["COPY",{"malformed":["LENGTH","a","b"],"missing":["NODE","missing"]},["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "A failing array element does not hide an invalid later element",
+          "desc": "Deferral applies to the elements of an escaped array as well as to object properties.",
+          "input": {},
+          "jgraft": ["JGRAFT",{"v":1},["COPY",[[["NODE","missing"],["LENGTH","a","b"]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "A failing member of a nested container does not hide an invalid outer sibling",
+          "input": {},
+          "jgraft": ["JGRAFT",{"v":1},["COPY",{"inner":[[["NODE","missing"]]],"malformed":["LENGTH","a","b"]},["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "Deferred failure is raised when no member is invalid",
+          "input": {},
+          "jgraft": ["JGRAFT",{"v":1},["COPY",[[["NODE","missing"],["LENGTH","a"]]],["NODE"]]],
+          "lazy": {"runtime_error":true}
         }
       ]
     },

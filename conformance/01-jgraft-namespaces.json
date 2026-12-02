@@ -8829,27 +8829,35 @@
         },
         {
           "name": "STASH literal root cannot be replaced or removed by COPY",
+          "desc": "The reference expression is in the domain of the argument; that it resolves to a namespace root is only known by looking inside it.",
           "input": {"source":1},
           "jgraft": ["JGRAFT",{"v":1},["COPY",1,["STASH"]]],
-          "lazy": {"invalid_graft":true}
+          "lazy": {"runtime_error":true},
+          "strict": {"runtime_error":true,"invalid_graft":true}
         },
         {
           "name": "STASH literal root cannot be replaced or removed by MOVE destination",
+          "desc": "The reference expression is in the domain of the argument; that it resolves to a namespace root is only known by looking inside it.",
           "input": {"source":1},
           "jgraft": ["JGRAFT",{"v":1},["MOVE","source",["STASH"]]],
-          "lazy": {"invalid_graft":true}
+          "lazy": {"runtime_error":true},
+          "strict": {"runtime_error":true,"invalid_graft":true}
         },
         {
           "name": "STASH literal root cannot be replaced or removed by MOVE source",
+          "desc": "The reference expression is in the domain of the argument; that it resolves to a namespace root is only known by looking inside it.",
           "input": {"source":1},
           "jgraft": ["JGRAFT",{"v":1},["MOVE",["STASH"],"result"]],
-          "lazy": {"invalid_graft":true}
+          "lazy": {"runtime_error":true},
+          "strict": {"runtime_error":true,"invalid_graft":true}
         },
         {
           "name": "STASH literal root cannot be replaced or removed by MOVE deletion",
+          "desc": "The reference expression is in the domain of the argument; that it resolves to a namespace root is only known by looking inside it.",
           "input": {"source":1},
           "jgraft": ["JGRAFT",{"v":1},["MOVE",["STASH"],null]],
-          "lazy": {"invalid_graft":true}
+          "lazy": {"runtime_error":true},
+          "strict": {"runtime_error":true,"invalid_graft":true}
         },
         {
           "name": "TEMP literal root cannot be replaced or removed by COPY",
@@ -9232,7 +9240,7 @@
         },
         {
           "name": "NODE expanded expression-looking nested array stays data",
-          "desc": "One-level expansion leaves an array as a selector, which is invalid rather than executable.",
+          "desc": "One-level expansion leaves an array as a selector, which fails as a selector value rather than being executed.",
           "input": {"data":{"NODE":7},"selector":[["NODE"]]},
           "jgraft": ["JGRAFT",{"v":1},["COPY",["NODE","data",["NODE","selector"]],["NODE"]]],
           "lazy": {"runtime_error":true}
@@ -9276,7 +9284,7 @@
         },
         {
           "name": "CONST expanded expression-looking nested array stays data",
-          "desc": "One-level expansion leaves an array as a selector, which is invalid rather than executable.",
+          "desc": "One-level expansion leaves an array as a selector, which fails as a selector value rather than being executed.",
           "input": {"data":{"NODE":7},"selector":[["NODE"]]},
           "jgraft": ["JGRAFT",{"v":1,"const":["data",["NODE","data"]]},["COPY",["CONST","data",["NODE","selector"]],["NODE"]]],
           "lazy": {"runtime_error":true}
@@ -9325,7 +9333,7 @@
         },
         {
           "name": "STASH expanded expression-looking nested array stays data",
-          "desc": "One-level expansion leaves an array as a selector, which is invalid rather than executable.",
+          "desc": "One-level expansion leaves an array as a selector, which fails as a selector value rather than being executed.",
           "input": {"data":{"NODE":7},"selector":[["NODE"]]},
           "jgraft": [
             "JGRAFT",
@@ -9389,7 +9397,7 @@
         },
         {
           "name": "TEMP expanded expression-looking nested array stays data",
-          "desc": "One-level expansion leaves an array as a selector, which is invalid rather than executable.",
+          "desc": "One-level expansion leaves an array as a selector, which fails as a selector value rather than being executed.",
           "input": {"data":{"NODE":7},"selector":[["NODE"]]},
           "jgraft": ["JGRAFT",{"v":1},["COPY",["NODE","data"],["TEMP","data"],["TEMP","data",["NODE","selector"]],["NODE"]]],
           "lazy": {"runtime_error":true}

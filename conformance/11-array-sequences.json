@@ -648,6 +648,82 @@
           "lazy": {"invalid_graft":true}
         },
         {
+          "name": "GROUP literal array as options",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",[["g"]],1]]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "GROUP fractional literal name",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",1.5,1]]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "GROUP options expression that can only produce an array",
+          "desc": "The options argument is an expression whose possible result types exclude every options form, which is detectable from its opcode alone.",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",["PROPS",{}],1]]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "GROUP unknown option beside an option that fails",
+          "desc": "Literal options are checked before any option is evaluated, so a sibling option whose evaluation fails does not hide the invalid literal.",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",{"name":"g","bogus":1,"near":["STASH","missing"]},1]]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "GROUP dynamic invalid options are a miss",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",["CASE",[[1]],1.5,1],1]]]],["NODE"]]],
+          "lazy": {"output":false}
+        },
+        {
+          "name": "GROUP options through DATA",
+          "desc": "DATA is validated as the literal it holds.",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",["DATA",{"name":"g"}],1]]]],["NODE"]]],
+          "lazy": {"output":true}
+        },
+        {
+          "name": "GROUP invalid scalar through DATA",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",["DATA",1.5],1]]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "GROUP invalid option through DATA",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",["DATA",{"near":1.5}],1]]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "GROUP unknown option through DATA",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",["DATA",{"bogus":1}],1]]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "GROUP null options",
+          "desc": "No options is written as an empty object.",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",null,1]]]],["NODE"]]],
+          "lazy": {"invalid_graft":true}
+        },
+        {
+          "name": "GROUP computed null options are a miss",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",["CASE",[[1]],null,1],1]]]],["NODE"]]],
+          "lazy": {"output":false}
+        },
+        {
+          "name": "GROUP failing option is a miss",
+          "input": [1],
+          "jgraft": ["JGRAFT",{"v":1},["COPY",["IS",[[["GROUP",{"name":"g","near":["STASH","missing"]},1]]]],["NODE"]]],
+          "lazy": {"output":false}
+        },
+        {
           "name": "Dynamic invalid bound is a miss",
           "input": {"count":-2,"items":[1]},
           "jgraft": ["JGRAFT",{"v":1,"const":["count",["NODE","count"]]},["COPY",["IS",[[["REP",["CONST","count"]]]],["NODE","items"]],["NODE"]]],
